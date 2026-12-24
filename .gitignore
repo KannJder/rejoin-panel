@@ -1,0 +1,5 @@
+node_modules/
+rejoin.db*
+.env
+*.log
+.DS_Store
