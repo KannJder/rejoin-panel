@@ -38,7 +38,6 @@ db.exec(`
   );
 `);
 
-// Wrapper agar sintaks pemanggilan mirip better-sqlite3
 const wrap = {
   prepare(sql) {
     const stmt = db.prepare(sql);
