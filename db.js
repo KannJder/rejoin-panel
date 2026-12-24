@@ -1,5 +1,24 @@
 const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync('rejoin.db');
+
+// ⚡ CRITICAL: timeout 5 detik — kalau DB di-lock, tunggu dulu, jangan langsung throw
+const db = new DatabaseSync('rejoin.db', { timeout: 5000 });
+
+// ============================================================
+//  SQLite Concurrency Fix — WAJIB untuk multi-process access
+// ============================================================
+// WAL mode: reader tidak block writer, writer tidak block reader
+db.exec('PRAGMA journal_mode = WAL;');
+
+// Busy timeout: kalau lock, tunggu 5000ms sebelum error
+// (redundan dengan constructor option, tapi aman kalau versi Node beda)
+db.exec('PRAGMA busy_timeout = 5000;');
+
+// Synchronous NORMAL: lebih cepat + aman untuk WAL mode
+db.exec('PRAGMA synchronous = NORMAL;');
+
+// Foreign key enforcement (default OFF di SQLite)
+db.exec('PRAGMA foreign_keys = ON;');
+// ============================================================
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
