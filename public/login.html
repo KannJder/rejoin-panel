@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login — Rejoin Panel</title>
+<style>
+  :root{--bg:#050A16;--card:#0F172A;--border:#1E293B;--text:#F8FAFC;--muted:#94A3B8;--accent:#4F8BFF;--accent2:#6366F1;}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+  .card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2.5rem 2rem;box-shadow:0 20px 40px -15px rgba(0,0,0,.6)}
+  .brand{font-size:1.25rem;font-weight:700;margin-bottom:.25rem}
+  .brand span{color:var(--accent)}
+  .sub{font-size:.9rem;color:var(--muted);margin-bottom:2rem}
+  .fg{margin-bottom:1.25rem}
+  .fg label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:.5rem;font-weight:500}
+  .fg input{width:100%;padding:.75rem 1rem;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:.95rem;font-family:inherit}
+  .fg input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,139,255,.2)}
+  .btn{width:100%;padding:.8rem;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-weight:600;cursor:pointer;font-size:.95rem;font-family:inherit}
+  .btn:hover{opacity:.9}
+  .btn:active{transform:scale(.98)}
+  .switch{text-align:center;margin-top:1.25rem;font-size:.85rem;color:var(--muted)}
+  .switch a{color:var(--accent);text-decoration:none}
+  .err{color:#f87171;font-size:.85rem;margin-bottom:1rem;min-height:1.2em;text-align:center}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">Rejoin <span>Panel</span></div>
+    <p class="sub" id="subtitle">Sign in untuk akses dashboard.</p>
+    <div class="err" id="err"></div>
+    <form id="form">
+      <div class="fg"><label for="u">Username</label><input id="u" type="text" required autocomplete="username"></div>
+      <div class="fg"><label for="p">Password</label><input id="p" type="password" required autocomplete="current-password"></div>
+      <button class="btn" type="submit" id="submitBtn">Sign in</button>
+    </form>
+    <div class="switch">
+      <span id="switchText">Belum punya akun?</span> <a href="#" id="toggle">Register</a>
+    </div>
+  </main>
+<script>
+let mode='login';const $=id=>document.getElementById(id);const err=$('err');
+$('toggle').onclick=e=>{e.preventDefault();mode=mode==='login'?'register':'login';
+  $('submitBtn').textContent=mode==='login'?'Sign in':'Register';
+  $('subtitle').textContent=mode==='login'?'Sign in untuk akses dashboard.':'Buat akun panel baru.';
+  $('switchText').textContent=mode==='login'?'Belum punya akun?':'Sudah punya akun?';
+  $('toggle').textContent=mode==='login'?'Register':'Sign in';err.textContent='';};
+$('form').onsubmit=async e=>{e.preventDefault();err.textContent='';
+  const username=$('u').value.trim();const password=$('p').value;
+  try{const res=await fetch(`/api/${mode}`,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username,password})});
+    const data=await res.json();if(!res.ok)throw new Error(data.error||'Gagal');
+    location.href='/dashboard.html';}catch(e){err.textContent=e.message;}};
+</script>
+</body>
+</html>
