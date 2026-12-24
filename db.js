@@ -1,4 +1,4 @@
-const Database = require('better-sqlite3');
+const Database = require('@mmmbuto/better-sqlite3-termux');
 const db = new Database('rejoin.db');
 
 db.pragma('journal_mode = WAL');
