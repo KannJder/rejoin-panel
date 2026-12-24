@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — Rejoin Panel</title>
+<style>
+  :root{--bg:#050A16;--card:#0F172A;--border:#1E293B;--text:#F8FAFC;--muted:#94A3B8;--accent:#4F8BFF;--accent2:#6366F1;--green:#22c55e;--red:#ef4444;--yellow:#eab308;}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;padding:1.5rem}
+  .wrap{max-width:1000px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem;gap:1rem;flex-wrap:wrap}
+  h1{font-size:1.5rem;font-weight:700}
+  h1 span{color:var(--accent)}
+  .btn{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;padding:.6rem 1.1rem;font-weight:600;cursor:pointer;font-size:.9rem;font-family:inherit}
+  .btn:hover{opacity:.9}
+  .btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+  .btn.danger{background:var(--red)}
+  .btn.sm{padding:.4rem .7rem;font-size:.8rem}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1.25rem}
+  .card h2{font-size:1.05rem;margin-bottom:1rem}
+  input[type=text],input[type=number],textarea{width:100%;padding:.65rem .9rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:.9rem}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  textarea{resize:vertical;min-height:70px;font-family:monospace;font-size:.8rem}
+  label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:.4rem;font-weight:500}
+  .row{display:flex;gap:.75rem;align-items:end;margin-top:.75rem;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  .acc{display:flex;flex-direction:column;gap:.75rem;padding:1rem;border:1px solid var(--border);border-radius:10px;margin-bottom:.75rem}
+  .acc-head{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}
+  .acc-name{font-weight:600}
+  .acc-uid{color:var(--muted);font-size:.8rem}
+  .status{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#1e293b;color:var(--muted)}
+  .status.in-game{background:#052e16;color:#4ade80}
+  .status.rejoining{background:#1e3a8a;color:#93c5fd}
+  .status.error{background:#450a0a;color:#f87171}
+  .status.disconnected{background:#422006;color:#fbbf24}
+  .status.captcha{background:#450a0a;color:#f87171;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+  .status .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .acc-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+  .acc-info{font-size:.78rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:1rem}
+  .toggle{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;color:var(--muted);cursor:pointer}
+  .err{color:#f87171;font-size:.85rem;margin-top:.5rem}
+  .empty{color:var(--muted);text-align:center;padding:2rem;font-size:.9rem}
+  .captcha-box{background:#422006;border:1px solid #78350f;border-radius:8px;padding:.75rem;margin-top:.5rem}
+  .captcha-box h3{color:#fbbf24;font-size:.9rem;margin-bottom:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rejoin <span>Panel</span></h1>
+    <div style="display:flex;gap:.75rem;align-items:center">
+      <span id="who" style="color:var(--muted);font-size:.85rem"></span>
+      <button class="btn ghost sm" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>➕ Tambah Akun Roblox</h2>
+    <label>Cookie (.ROBLOSECURITY)</label>
+    <textarea id="cookie" placeholder="_|WARNING:-DO-NOT-SHARE-THIS..."></textarea>
+    <div class="row">
+      <div><label>Label (opsional)</label><input id="label" type="text" placeholder="Akun Farm 1"></div>
+      <button class="btn" onclick="addAccount()">Tambah</button>
+    </div>
+    <div class="err" id="addErr"></div>
+  </div>
+
+  <div class="card">
+    <h2>🎮 Daftar Akun</h2>
+    <div id="accounts"><div class="empty">Belum ada akun.</div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const statusMap={'in-game':'✅ in game','rejoining':'🔁 rejoining','disconnected':'⚠ disconnected','error':'❌ error','idle':'💤 idle','cooldown':'⏳ cooldown','captcha':'🚨 captcha'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(url,opts={}){
+  const res=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});
+  if(res.status===401){location.href='/login.html';return;}
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||'Gagal');
+  return data;
+}
+
+async function loadMe(){const me=await api('/api/me');$('who').textContent='👤 '+me.username;}
+
+async function loadAccounts(){
+  const accounts=await api('/api/accounts');
+  const wrap=$('accounts');
+  if(!accounts.length){wrap.innerHTML='<div class="empty">Belum ada akun.</div>';return;}
+  wrap.innerHTML=accounts.map(a=>`
+    <div class="acc" data-id="${a.id}">
+      <div class="acc-head">
+        <div>
+          <div class="acc-name">${esc(a.label||a.roblox_username)}</div>
+          <div class="acc-uid">@${esc(a.roblox_username)} · ID ${a.roblox_user_id}</div>
+        </div>
+        <span class="status ${a.status}"><span class="dot"></span>${statusMap[a.status]||a.status}</span>
+      </div>
+      ${a.status==='captcha'?`<div class="captcha-box">
+        <h3>🚨 CAPTCHA — perlu solve manual di Redfinger</h3>
+        <div style="font-size:.85rem;color:#fde68a;margin-bottom:.5rem">Buka Redfinger → solve captcha → klik tombol ini</div>
+        <button class="btn sm" onclick="markSolved(${a.id})">✅ Sudah saya solve</button>
+      </div>`:''}
+      <div class="acc-info">
+        <span>📍 Place: ${a.last_place_id||'—'}</span>
+        <span>🎯 Job: ${(a.last_job_id||'—').slice(0,16)}</span>
+        <span>⏱ delay: ${a.rejoin_delay}s</span>
+        <span>🕒 ${a.last_update?new Date(a.last_update).toLocaleString('id-ID'):'—'}</span>
+      </div>
+      ${a.last_error?`<div class="err">⚠ ${esc(a.last_error)}</div>`:''}
+      <div class="acc-controls">
+        <label class="toggle"><input type="checkbox" ${a.enabled?'checked':''} onchange="patch(${a.id},{enabled:this.checked?1:0})"> Aktif</label>
+        <label class="toggle"><input type="checkbox" ${a.auto_rejoin?'checked':''} onchange="patch(${a.id},{auto_rejoin:this.checked?1:0})"> Auto-rejoin</label>
+        <button class="btn sm" onclick="forceRejoin(${a.id})">🔁 Force Rejoin</button>
+        <button class="btn sm danger" onclick="removeAccount(${a.id})">🗑 Hapus</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function addAccount(){
+  $('addErr').textContent='';
+  const cookie=$('cookie').value.trim();
+  const label=$('label').value.trim();
+  if(!cookie){$('addErr').textContent='Cookie wajib diisi';return;}
+  try{
+    await api('/api/accounts',{method:'POST',body:JSON.stringify({cookie,label})});
+    $('cookie').value='';$('label').value='';
+    await loadAccounts();
+  }catch(e){$('addErr').textContent=e.message;}
+}
+
+async function patch(id,body){await api(`/api/accounts/${id}`,{method:'PATCH',body:JSON.stringify(body)});loadAccounts();}
+async function forceRejoin(id){try{await api(`/api/accounts/${id}/rejoin`,{method:'POST'});loadAccounts();}catch(e){alert(e.message);}}
+async function markSolved(id){await api(`/api/accounts/${id}/captcha-solve`,{method:'POST'});loadAccounts();}
+async function removeAccount(id){if(!confirm('Hapus akun ini?'))return;await api(`/api/accounts/${id}`,{method:'DELETE'});loadAccounts();}
+async function logout(){await api('/api/logout',{method:'POST'});location.href='/login.html';}
+
+(async()=>{await loadMe();await loadAccounts();setInterval(loadAccounts,5000);})();
+</script>
+</body>
+</html>
