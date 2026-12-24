@@ -1,8 +1,5 @@
-const Database = require('@mmmbuto/better-sqlite3-termux');
-const db = new Database('rejoin.db');
-
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync('rejoin.db');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -29,8 +26,7 @@ db.exec(`
     rejoin_delay INTEGER DEFAULT 15,
     last_update DATETIME,
     captcha_pending INTEGER DEFAULT 0,
-    captcha_at DATETIME,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    captcha_at DATETIME
   );
 
   CREATE TABLE IF NOT EXISTS events (
@@ -42,4 +38,20 @@ db.exec(`
   );
 `);
 
-module.exports = db;
+// Wrapper agar sintaks pemanggilan mirip better-sqlite3
+const wrap = {
+  prepare(sql) {
+    const stmt = db.prepare(sql);
+    return {
+      get: (...params) => stmt.get(...params),
+      all: (...params) => stmt.all(...params),
+      run: (...params) => {
+        const info = stmt.run(...params);
+        return { lastInsertRowid: info.lastInsertRowid };
+      }
+    };
+  },
+  exec: (sql) => db.exec(sql)
+};
+
+module.exports = wrap;
