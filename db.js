@@ -36,17 +36,81 @@ db.exec(`
     message TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS solver_workers (
+    name TEXT PRIMARY KEY,
+    group_name TEXT DEFAULT 'CAPTCHA_V2',
+    status TEXT DEFAULT 'ONLINE',
+    slots_total INTEGER DEFAULT 1,
+    slots_busy INTEGER DEFAULT 0,
+    solved_all INTEGER DEFAULT 0,
+    failed_all INTEGER DEFAULT 0,
+    last_heartbeat DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS solver_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER,
+    place_id TEXT,
+    job_id TEXT,
+    blob TEXT,
+    status TEXT DEFAULT 'waiting',
+    worker_name TEXT,
+    result_token TEXT,
+    error TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    finished_at DATETIME
+  );
+
+  CREATE TABLE IF NOT EXISTS solver_solved_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    worker_name TEXT,
+    job_id INTEGER,
+    solved_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS user_balances (
+    discord_user_id TEXT PRIMARY KEY,
+    balance INTEGER DEFAULT 0,
+    total_success INTEGER DEFAULT 0,
+    total_failed INTEGER DEFAULT 0,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS captcha_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    discord_user_id TEXT,
+    cookie TEXT NOT NULL,
+    place_id TEXT,
+    captcha_type TEXT DEFAULT 'v2',
+    price INTEGER DEFAULT 250,
+    status TEXT DEFAULT 'queued',
+    charged INTEGER DEFAULT 0,
+    worker_name TEXT,
+    error TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
+
+const wc = db.prepare('SELECT COUNT(*) as c FROM solver_workers').get().c;
+if (wc === 0) {
+  db.prepare(`INSERT INTO solver_workers (name, group_name, status, slots_total, slots_busy)
+    VALUES ('jikux', 'PUBLIC', 'MAINTENANCE', 1, 0)`).run();
+  db.prepare(`INSERT INTO solver_workers (name, group_name, status, slots_total, slots_busy)
+    VALUES ('press-v2-1', 'CAPTCHA_V2', 'ONLINE', 19, 0)`).run();
+}
 
 const wrap = {
   prepare(sql) {
     const stmt = db.prepare(sql);
     return {
-      get: (...params) => stmt.get(...params),
-      all: (...params) => stmt.all(...params),
-      run: (...params) => {
-        const info = stmt.run(...params);
-        return { lastInsertRowid: info.lastInsertRowid };
+      get: (...p) => stmt.get(...p),
+      all: (...p) => stmt.all(...p),
+      run: (...p) => {
+        const info = stmt.run(...p);
+        return { lastInsertRowid: info.lastInsertRowid, changes: info.changes };
       }
     };
   },
